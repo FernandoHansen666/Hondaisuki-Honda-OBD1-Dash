@@ -1,7 +1,7 @@
 #ifndef ANIMACOES_H
 #define ANIMACOES_H
 
-#include <Arduino.h> // para PROGMEM
+#include <Arduino.h> // para PROGMEM 
 
 // Sprite do personagem usado na animacao de corrida (RACE MODE).
 const uint8_t PROGMEM RaceAnim1[] = {
