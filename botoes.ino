@@ -1,6 +1,6 @@
 // =====================================================================
 //  botoes.ino  —  Botões físicos, menu, relógio ajustável e Wi-Fi
-// =====================================================================
+// ======================================================================
 //  3 botões (INPUT_PULLUP, apertar = liga no GND):
 //    BTN ESQ   (25) -> modo anterior   (ou, no menu, item/valor anterior)
 //    BTN MENU  (26) -> abre o MENU      (ou, no menu, seleciona/avança campo)
