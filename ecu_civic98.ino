@@ -5,59 +5,6 @@
 // =====================================================================
 
 
-// ---------------------------------------------------------------------
-//  COMANDOS DO PROTOCOLO
-// ---------------------------------------------------------------------
-//  Frame de requisição: {0x20, 0x05, <endereço>, 0x0C, <checksum>}
-//  checksum = (0x100 - (0x20 + 0x05 + endereço + 0x0C)) & 0xFF
-
-uint8_t cmdWakeup[]  = {0x68, 0x6A, 0xC0, 0xAF, 0xBF, 0xB3, 0xB2, 0xC1, 0xDB, 0xB3, 0xE9};
-uint8_t cmdSensors[] = {0x20, 0x05, 0x10, 0x0C, 0xBF};  // temperaturas, MAP, TPS, bateria...
-uint8_t cmdStatus[]  = {0x20, 0x05, 0x20, 0x0C, 0xAF};  // ignição, CEL, carga...
-uint8_t cmdProbe[]   = {0x20, 0x05, 0x00, 0x0C, 0xCF};  // sonda do RPM (endereço 0x00)
-
-// Bloco de ERROS (DTC): lido em 3 partes só quando a CEL acende, cobrindo
-// RAM 0x40..0x63 = códigos 0..71 (cada código = 1 nibble; ver parseResponse).
-uint8_t cmdErr1[]    = {0x20, 0x05, 0x40, 0x0C, 0x8F};  // RAM 0x40..0x4B (cód. 0-23)
-uint8_t cmdErr2[]    = {0x20, 0x05, 0x4C, 0x0C, 0x83};  // RAM 0x4C..0x57 (cód. 24-47)
-uint8_t cmdErr3[]    = {0x20, 0x05, 0x58, 0x0C, 0x77};  // RAM 0x58..0x63 (cód. 48-71)
-
-// Apaga os códigos / reseta a ECU (clicando na CEL). Resposta: 01 03 FC.
-uint8_t cmdClearDtc[] = {0x21, 0x04, 0x03, 0xD8};
-
-// FREEZE FRAME: cópia dos sensores congelada no momento da falha (RAM 0x61..0x6C).
-// Lido junto com os erros quando a CEL acende.
-uint8_t cmdFreeze[]  = {0x20, 0x05, 0x61, 0x0C, 0x6E};
-
-// Blocos secundários "ao vivo" (lidos no 4º slot do ciclo, em rodízio):
-uint8_t cmdFlags[]   = {0x20, 0x05, 0x0C, 0x0C, 0xC3};  // RAM 0x0C VTEC-E / ventoinha / econo
-uint8_t cmdKnock[]   = {0x20, 0x05, 0x3C, 0x0C, 0x93};  // RAM 0x3C knock (detonação ao vivo)
-uint8_t cmdEcuId[]   = {0x20, 0x05, 0x76, 0x0C, 0x59};  // RAM 0x76 ID da ECU (lido 1x)
-
-// ====================================================================
-//  VELOCIDADE (VSS) — RAM 0x02 (mapa da P2E)
-// ====================================================================
-//  RAM 0x02 vem no probe do RPM (endereço 0x00): data[9].
-//  (data[7]=RAM0x00, data[8]=RAM0x01 = RPM; data[9]=RAM0x02 = VSS)
-//  Provavelmente já é km/h direto; se não bater, ajuste VSS_SCALE.
-float VSS_SCALE = 1.0f;
-int   vssRaw    = 0;     // valor bruto de RAM 0x02 (p/ calibrar a escala)
-
-constexpr size_t CMD_WAKEUP_LEN  = sizeof(cmdWakeup);
-constexpr size_t CMD_REQUEST_LEN = 5;
-
-// Identificador do bloco na resposta (byte data[2])
-constexpr uint8_t BLOCK_PROBE   = 0x00;  // RPM
-constexpr uint8_t BLOCK_SENSORS = 0x10;
-constexpr uint8_t BLOCK_STATUS  = 0x20;
-constexpr uint8_t BLOCK_ERR1    = 0x40;  // códigos de erro (DTC) — 3 partes
-constexpr uint8_t BLOCK_ERR2    = 0x4C;
-constexpr uint8_t BLOCK_ERR3    = 0x58;
-constexpr uint8_t BLOCK_FREEZE  = 0x61;  // freeze frame (sensores no momento da falha)
-constexpr uint8_t BLOCK_FLAGS   = 0x0C;  // VTEC-E / ventoinha / econo
-constexpr uint8_t BLOCK_KNOCK   = 0x3C;  // knock (detonação ao vivo)
-constexpr uint8_t BLOCK_ECUID   = 0x76;  // ID da ECU (lido 1x)
-
 uint8_t errBytes[36] = {0};  // RAM 0x40..0x63 coletado (decodificado por nibble)
 
 // Estado do 4º slot do ciclo (blocos secundários ao vivo)
