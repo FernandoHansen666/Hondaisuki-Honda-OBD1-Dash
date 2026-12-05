@@ -93,56 +93,6 @@ String frameToHex(uint8_t* data, size_t len) {
 }
 
 
-// ---------------------------------------------------------------------
-//  DECODIFICAÇÃO DOS BLOCOS  (TUDO AGRUPADO AQUI — edite os sensores aqui)
-// ---------------------------------------------------------------------
-//  Cada bloco é uma sonda que devolve 12 bytes de RAM a partir do endereço:
-//      data[7 + k] = RAM(endereço + k)
-//  Endereços conforme o mapa Honda OBD1 (P72/P2E). Para ajustar ou adicionar
-//  um sensor, mexa só na linha do bloco correspondente abaixo.
-void parseResponse(uint8_t* data, size_t len) {
-  if (len < 20) return;
-  uint8_t block = data[2];
-  dumpFrame(data, len);
-
-  // ===== PROBE (0x00) — RAM 0x00..0x0B =====
-  if (block == BLOCK_PROBE) {
-    rpm        = ((data[7] << 8) | data[8]) / 4.0f;   // 0x00:01 RPM (raw / 4 — valor da doc)
-    vssRaw     = data[9];                             // 0x02    bruto (p/ calibrar VSS_SCALE)
-    speed      = (int)(vssRaw * VSS_SCALE + 0.5f);    // 0x02    Velocidade (km/h)
-    celOn      = (data[18] & 0x20) != 0;              // 0x0B b5 Lâmpada CEL
-
-    // --- Interruptores (já vêm no probe: 0x08=data[15], 0x09=data[16], 0x0A=data[17]) ---
-    uint8_t sw08 = data[15];                          // 0x08
-    swStart = sw08 & 0x01;  swAC    = sw08 & 0x02;    // b0 partida · b1 compressor A/C
-    swPAS   = sw08 & 0x04;  swBrake = sw08 & 0x08;    // b2 direção (PAS) · b3 freio
-    swVtecP = sw08 & 0x80;                            // b7 pressostato VTEC
-    swSCS   = data[16] & 0x08;                        // 0x09 b3 SCS (autodiagnóstico)
-    swVtecC = data[17] & 0x04;                        // 0x0A b2 controle VTEC
-    // --- Relés (0x0B=data[18]; b5 é a CEL, já lida acima) ---
-    uint8_t r0B = data[18];                           // 0x0B
-    relMain = r0B & 0x01;  relACcl = r0B & 0x02;  relO2H = r0B & 0x04;  // b0 relé princ · b1 embr A/C · b2 aquec sonda
-
-    // Quando a CEL ACENDE (borda de subida), lê erros + freeze frame 1x.
-    if (celOn && !celPrev) { errReadStep = 0; for (int i = 0; i < 36; i++) errBytes[i] = 0; }
-    if (!celOn) { errCodes = ""; errHex = ""; freezeFrame = ""; }   // apagou -> limpa
-    celPrev = celOn;
-  }
-
-  // ===== SENSORES (0x10) — RAM 0x10..0x1B =====
-  if (block == BLOCK_SENSORS) {
-    lastSensorsHex = frameToHex(data, len);
-    ect        = hondaTempC(data[7]);                 // 0x10    Temp. água (°C)
-    iat        = hondaTempC(data[8]);                 // 0x11    Temp. ar (°C)
-    mapVal     = data[9] * 0.716f - 5;                // 0x12    MAP (kPa)
-    baro       = data[10] * 0.716f - 5;               // 0x13    Baro (kPa)
-    tps        = (data[11] - 24) / 2.0f;              // 0x14    TPS (%)
-    o2         = data[12] / 51.3f;                    // 0x15    O2 (V) — confirmado (0,2–0,74V)
-    bat        = data[14] * 0.113f - 1.90f;           // 0x17    Bateria (V) — aferida no multímetro
-    alternator = data[15] / 2.55f;                    // 0x18    Alternador (%)
-    // eld     = 77.06f - data[16] / 2.5371f;         // 0x19 ELD (A) — Ver um dia como resolver kkk
-  }
-
   // ===== STATUS (0x20) — RAM 0x20..0x2B =====
   if (block == BLOCK_STATUS) {
     lastStatusHex = frameToHex(data, len);
